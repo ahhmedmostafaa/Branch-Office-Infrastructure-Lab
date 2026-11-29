@@ -1,71 +1,76 @@
 <h1 align="center">Branch-Office-Infrastructure-Lab</h1>
 
 <p align="center">
-  A virtual branch office built from scratch: <b>MikroTik RouterOS</b> dual-WAN edge, <b>Windows Server 2022</b> Active Directory, Group Policy, backups, and a <b>WireGuard</b> management VPN.
+  <b>A virtual branch office built from scratch</b><br>
+  MikroTik RouterOS dual-WAN edge &nbsp;|&nbsp; Windows Server 2022 Active Directory &nbsp;|&nbsp; Group Policy &nbsp;|&nbsp; Backups &nbsp;|&nbsp; WireGuard VPN
 </p>
 
 <p align="center">
-  <img alt="RouterOS" src="https://img.shields.io/badge/MikroTik-RouterOS%207.25-293239">
-  <img alt="Windows Server" src="https://img.shields.io/badge/Windows%20Server-2022-0078D4">
-  <img alt="Windows 10" src="https://img.shields.io/badge/Client-Windows%2010-0078D4">
-  <img alt="WireGuard" src="https://img.shields.io/badge/VPN-WireGuard-88171A">
-  <img alt="VMware" src="https://img.shields.io/badge/Platform-VMware%20Workstation%2016-607078">
-  <img alt="PowerShell" src="https://img.shields.io/badge/Automation-PowerShell-5391FE">
+  <img alt="RouterOS" src="https://img.shields.io/badge/MikroTik-RouterOS%207.25-293239?style=for-the-badge">
+  <img alt="Windows Server" src="https://img.shields.io/badge/Windows%20Server-2022-0078D4?style=for-the-badge">
+  <img alt="Active Directory" src="https://img.shields.io/badge/Active%20Directory-branch.local-0078D4?style=for-the-badge">
+  <img alt="WireGuard" src="https://img.shields.io/badge/VPN-WireGuard-88171A?style=for-the-badge">
+  <img alt="PowerShell" src="https://img.shields.io/badge/Automation-PowerShell-5391FE?style=for-the-badge">
+  <img alt="VMware" src="https://img.shields.io/badge/Platform-VMware%20Workstation-607078?style=for-the-badge">
 </p>
 
 ---
 
 ## Overview
 
-I built this lab to practice the day-to-day work of an **IT Infrastructure & Systems Administrator** hands-on: routing and failover, network segmentation, a Windows domain, endpoint policy, backups, asset tracking, and remote administration over VPN.
+This lab recreates the core infrastructure of a small branch office so I could practice the day-to-day work of an **IT Infrastructure & Systems Administrator** hands-on: dual-WAN routing and failover, network segmentation and firewalling, a Windows domain, endpoint policy, backups, asset tracking, and remote administration over a VPN.
 
-It is a lab, not production experience. Everything shown below was built and tested by me, and the [Limitations](#limitations) section states exactly what was and was not verified.
+> [!NOTE]
+> This is a lab, not production experience. Everything shown here was built and tested by me, and the [Limitations](#limitations) section states exactly what was and was not verified.
+
+### Highlights
+
+| | |
+|---|---|
+| **3** virtual machines | Router, domain controller, domain-joined client |
+| **2** internet uplinks | ECMP routes with gateway health checks; failover tested in both directions |
+| **2** isolated segments | Servers and Users, separated by a 7-rule stateful firewall |
+| **1** Active Directory domain | `branch.local` with OUs, DHCP relay and a GPO endpoint baseline |
+| **1** scheduled backup job | Windows Server Backup (System State), daily |
+| **1** management VPN | WireGuard tunnel to the lab, verified with handshake, ping and TCP/445 |
 
 ## Contents
 
-1. [Topology](#topology)
+1. [Architecture](#architecture)
 2. [Environment and addressing](#environment-and-addressing)
-3. [Summary of what was built](#summary-of-what-was-built)
+3. [Validation summary](#validation-summary)
 4. [Implementation details](#implementation-details)
-   - [Dual-WAN routing and failover](#1-dual-wan-routing-and-failover)
-   - [Segmentation and firewall](#2-segmentation-and-firewall)
-   - [Active Directory, DNS and DHCP](#3-active-directory-dns-and-dhcp)
-   - [Group Policy and endpoint security](#4-group-policy-and-endpoint-security)
-   - [Backups](#5-backups)
-   - [Asset tracking](#6-asset-tracking)
-   - [Management VPN](#7-management-vpn-wireguard)
-5. [Key configuration](#key-configuration)
-6. [Coverage of typical sysadmin requirements](#coverage-of-typical-sysadmin-requirements)
-7. [Limitations](#limitations)
-8. [Repository structure](#repository-structure)
-9. [Security notes](#security-notes)
+5. [Design decisions](#design-decisions)
+6. [Lessons learned](#lessons-learned)
+7. [Key configuration](#key-configuration)
+8. [Coverage of typical sysadmin requirements](#coverage-of-typical-sysadmin-requirements)
+9. [Limitations](#limitations)
+10. [Roadmap](#roadmap)
+11. [Repository structure](#repository-structure)
+12. [Security notes](#security-notes)
+13. [Author](#author)
 
 ---
 
-## Topology
+## Architecture
 
-```text
-                          Internet
-                             |
-              +--------------+--------------+
-              |                             |
-        WAN1 (VMware NAT)          WAN2 (Bridged, host Wi-Fi)
-              |                             |
-              +--------------+--------------+
-                             |
-                    +--------+---------+
-                    |    CHR-Router    |
-                    | MikroTik RouterOS|---- wg-branch 10.99.99.1/24 ---- Admin machine (10.99.99.2)
-                    +----+--------+----+
-                         |        |
-              LAN-Servers|        |LAN-Users
-              10.20.10.0/24      10.20.20.0/24
-                         |        |
-                  +------+--+  +--+------+
-                  |  DC02   |  |  PC01   |
-                  | AD, DNS |  | Win 10  |
-                  | DHCP    |  | (domain)|
-                  +---------+  +---------+
+```mermaid
+flowchart TB
+    NET((Internet))
+    W1["WAN1<br/>VMware NAT"]
+    W2["WAN2<br/>Bridged (host Wi-Fi)"]
+    R["CHR-Router<br/>MikroTik RouterOS 7.25"]
+    S["LAN-Servers<br/>10.20.10.0/24"]
+    U["LAN-Users<br/>10.20.20.0/24"]
+    DC["DC02<br/>AD, DNS, DHCP<br/>10.20.10.10"]
+    PC["PC01<br/>Windows 10<br/>domain-joined"]
+    ADM["Admin machine<br/>10.99.99.2"]
+
+    NET --- W1 --- R
+    NET --- W2 --- R
+    R --- S --- DC
+    R --- U --- PC
+    ADM -. "WireGuard 10.99.99.0/24" .- R
 ```
 
 <p align="center">
@@ -89,18 +94,22 @@ It is a lab, not production experience. Everything shown below was built and tes
 
 Active Directory domain: **`branch.local`**. The lab is isolated from my other labs (separate virtual networks and address space).
 
-## Summary of what was built
+## Validation summary
 
-| Area | What was done | How it was verified |
-|---|---|---|
-| Dual-WAN failover | Two uplinks, ECMP default routes with gateway health check | Disconnected each WAN in turn; the other route stayed active |
-| Segmentation and firewall | Users and Servers as separate segments; Users reach the DC only on AD ports | Port tests from PC01; firewall rule counters |
-| Active Directory | Forest, OUs, domain-joined client, DNS forwarder | ADUC console, domain user login |
-| DHCP | Scope for Users, relayed through the router | Lease visible in the DHCP console |
-| Group Policy | USB storage block, inactivity lock, password policy | `gpresult`, registry values, `Get-ADDefaultDomainPasswordPolicy` |
-| Backups | Scheduled System State backup; router backup and export | `Get-WBSummary` |
-| Asset tracking | PowerShell inventory of domain computers to CSV | Script output |
-| Management VPN | WireGuard tunnel from admin machine to the lab | Handshake, ping and TCP/445 through the tunnel |
+| # | Test | Expected | Result |
+|---|---|---|---|
+| 1 | Disconnect WAN1 adapter | Internet stays up through WAN2 | Passed |
+| 2 | Disconnect WAN2 adapter | Internet stays up through WAN1 | Passed |
+| 3 | Reconnect both adapters | Both routes active again (ECMP) | Passed |
+| 4 | PC01 to DC02 on TCP 445 and 389 | Allowed | Passed |
+| 5 | PC01 to DC02 on TCP 3389 | Not reachable | Blocked (see note in [firewall section](#2-segmentation-and-firewall)) |
+| 6 | PC01 requests an IP address | Lease from DC02 through the relay | Passed (`10.20.20.100`) |
+| 7 | GPO applied on PC01 | `Endpoint-Security-Baseline` listed in `gpresult` | Passed |
+| 8 | GPO settings in the registry | `USBSTOR Start = 4`, `InactivityTimeoutSecs = 600` | Passed |
+| 9 | System State backup | Last backup successful, next run scheduled | Passed |
+| 10 | Asset inventory script | Lists DC02 and PC01 | Passed |
+| 11 | WireGuard tunnel | Handshake, ping and TCP/445 to DC02 | Passed |
+| 12 | Load-balancing distribution | Connections spread across both WANs | **Not measured** |
 
 ---
 
@@ -108,9 +117,17 @@ Active Directory domain: **`branch.local`**. The lab is isolated from my other l
 
 ### 1. Dual-WAN routing and failover
 
-- Two uplinks: **WAN1** through VMware NAT and **WAN2** bridged to the host Wi-Fi adapter, both masqueraded.
+- **WAN1** through VMware NAT and **WAN2** bridged to the host Wi-Fi adapter, both masqueraded.
 - Two default routes with **equal distance (ECMP)** and `check-gateway=ping`.
 - **Failover was tested in both directions.** Disconnecting either WAN adapter left the other route active, and DC02 kept reaching the internet.
+
+```mermaid
+flowchart LR
+    A["Gateway health check<br/>(ping, check-gateway)"] --> B{"Gateway<br/>reachable?"}
+    B -- Yes --> C["Route stays active"]
+    B -- No --> D["Route marked inactive"]
+    D --> E["Traffic uses the<br/>remaining route"]
+```
 
 <table>
   <tr>
@@ -182,6 +199,7 @@ Test-NetConnection 10.20.10.10 -Port 3389   ->  TcpTestSucceeded : False   (ping
 gpupdate /force                             ->  Computer and User policy updated successfully
 ```
 
+> [!NOTE]
 > RDP was also not enabled on DC02, so the 3389 result alone does not prove the firewall rule. The drop-rule counter above is the better evidence.
 
 ### 3. Active Directory, DNS and DHCP
@@ -233,9 +251,6 @@ Domain password policy: minimum length 10, complexity enabled, 90-day maximum ag
       <sub><b>GPO details: enabled, owned by Domain Admins</b></sub>
     </td>
   </tr>
-</table>
-
-<table>
   <tr>
     <td align="center" valign="top" width="50%">
       <img src="docs/screenshots/gpo/gpresult-applied.png" alt="gpresult on PC01" width="400"><br>
@@ -297,9 +312,31 @@ A PowerShell script exports every domain computer (name, OS, IP, last logon) to 
 
 ---
 
+## Design decisions
+
+| Decision | Reasoning |
+|---|---|
+| ECMP routes with `check-gateway=ping` | Both uplinks stay active, and a dead gateway is removed from the routing table automatically. It is simple and needs no scripting. |
+| Firewall allows only AD ports from Users to the DC | Least privilege: clients can authenticate and apply policy but cannot reach other services on the server segment. |
+| DHCP served by the domain controller through relay | One DHCP source tied to AD DNS, with the router relaying across segments instead of running a second DHCP server. |
+| GPO linked to the computers OU, not the whole domain | Endpoint restrictions such as USB blocking should not apply to servers. |
+| Dedicated backup disk | A backup stored on the same disk as the data it protects is not a backup. |
+| Separate VMnets and address space | Keeps this lab fully independent from my other lab environments. |
+
+## Lessons learned
+
+Real issues I hit and how I resolved them:
+
+- **Bridged WAN2 on Wi-Fi.** The second uplink first stayed in `searching` for an IP. Binding the bridged network explicitly to the physical Wi-Fi adapter in the Virtual Network Editor fixed it.
+- **ICMP results were misleading.** Pings through VMware NAT showed `TTL exceeded` noise and odd packet-loss numbers. I switched to TCP-based checks (`Test-NetConnection`, `fetch`) and the routing table for evidence.
+- **Domain join errors.** The join first failed with `Access is denied`, then with a DNS error about locating the domain controller. I verified the client's DNS settings and re-registered the DC's DNS records (`ipconfig /registerdns`, `nltest /dsregdns`) before retrying.
+- **Wrong machine, wrong scope.** A domain-join command run on the DC itself failed because it was already in the domain, and `gpresult /scope computer` needed an elevated session. Both were reminders to confirm where a command is running and with what privileges.
+- **Backup target.** The first backup attempt failed because no second disk existed yet. I added a dedicated disk, then re-ran the policy.
+
 ## Key configuration
 
-**RouterOS**
+<details>
+<summary><b>RouterOS</b> (routing, DHCP relay, WireGuard)</summary>
 
 ```routeros
 # Dual WAN: ECMP routes with gateway health check
@@ -315,7 +352,10 @@ A PowerShell script exports every domain computer (name, OS, IP, last logon) to 
 /interface wireguard peers add interface=wg-branch public-key="<admin-public-key>" allowed-address=10.99.99.2/32
 ```
 
-**PowerShell**
+</details>
+
+<details>
+<summary><b>PowerShell</b> (GPO baseline and password policy)</summary>
 
 ```powershell
 # GPO baseline linked to the computers OU
@@ -328,6 +368,8 @@ New-GPLink -Name $gpo.DisplayName -Target "OU=Branch-Computers,DC=branch,DC=loca
 Set-ADDefaultDomainPasswordPolicy -Identity branch.local -MinPasswordLength 10 -ComplexityEnabled $true `
   -MaxPasswordAge 90.00:00:00 -LockoutThreshold 5 -LockoutDuration 00:15:00 -LockoutObservationWindow 00:15:00
 ```
+
+</details>
 
 ## Coverage of typical sysadmin requirements
 
@@ -342,14 +384,25 @@ Set-ADDefaultDomainPasswordPolicy -Identity branch.local -MinPasswordLength 10 -
 
 ## Limitations
 
-Stated plainly, so nothing here is oversold:
+> [!WARNING]
+> Stated plainly, so nothing here is oversold.
 
-- **Load balancing is configured, not measured.** Both routes are active (ECMP), but I did not capture a clean per-connection distribution test. Weighted balancing (PCC with mangle) is a next step.
+- **Load balancing is configured, not measured.** Both routes are active (ECMP), but I did not capture a clean per-connection distribution test.
 - **No 802.1Q VLAN tagging.** Segments are separate virtual networks in VMware; in production they would be VLANs on a trunk to a managed switch.
 - **WAN2 is a bridged Wi-Fi adapter**, so it simulates a second ISP rather than being a real second line.
 - **Single domain controller**, and no restore test of the System State backup.
 - **The VPN was tested from the host over the lab network**, not from the public internet.
 - Windows evaluation licenses and lab-only credentials.
+
+## Roadmap
+
+Planned improvements (not yet implemented):
+
+- [ ] Weighted load balancing with PCC and mangle rules, plus a measured distribution test
+- [ ] Failover that checks a public address rather than only the next hop (recursive routing or Netwatch)
+- [ ] 802.1Q VLANs on a managed switch or bridge VLAN filtering
+- [ ] Second domain controller and a documented System State restore test
+- [ ] Forward router and domain controller logs to Splunk, connecting this lab to my [SOC lab](https://github.com/ahhmedmostafaa/SOC-SIEM-SOAR-HomeLab)
 
 ## Repository structure
 
@@ -375,3 +428,9 @@ Branch-Office-Infrastructure-Lab/
 ## Security notes
 
 No passwords, private keys, or router backups are stored in this repository (see `.gitignore`). Screenshots contain only lab addressing and public keys.
+
+## Author
+
+**Ahmed Mostafa Hussein** | SOC Analyst and Cybersecurity Analyst, Cairo
+
+[Portfolio](https://ahhmedmostafaa.github.io/My_Portfolio/) &nbsp;|&nbsp; [LinkedIn](https://www.linkedin.com/in/ahmedmostafahussein) &nbsp;|&nbsp; [GitHub](https://github.com/ahhmedmostafaa)
