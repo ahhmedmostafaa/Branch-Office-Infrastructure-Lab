@@ -21,6 +21,7 @@ I built this lab to practice the day-to-day work of an IT Infrastructure & Syste
 Domain: `branch.local`. The lab is fully isolated from my other labs (separate VMnets and address space).
 
 ![CHR-Router VM](docs/screenshots/architecture/vm-chr-router.png)
+![WinBox interfaces](docs/screenshots/architecture/winbox-interfaces.png)
 ![WinBox routes](docs/screenshots/architecture/winbox-routes.png)
 
 ## What was implemented
@@ -43,7 +44,13 @@ Domain: `branch.local`. The lab is fully isolated from my other labs (separate V
 ### 2. Segmentation and firewall
 - Users and Servers are separate Layer-3 segments behind the router.
 - Users can reach the domain controller only on the ports AD needs (DNS, Kerberos, LDAP/LDAPS, SMB, RPC, Global Catalog, NTP); other Users-to-Servers traffic is dropped.
-- DHCP Relay on the router serves the Users segment from DC02.
+- DHCP Relay on the router serves the Users segment from DC02 (lease visible in the DHCP console below).
+
+![DHCP address leases](docs/screenshots/dhcp/dhcp-address-leases.png)
+
+![WinBox firewall filter rules with counters](docs/screenshots/firewall/winbox-filter-rules.png)
+
+The rule list above shows the counters: established traffic and the AD-port accept rules are matching, and the final `Drop other Users->Servers` rule has matched traffic (1 packet, 936 B).
 
 Results from PC01 (Users segment) to DC02:
 
@@ -62,12 +69,14 @@ Default Gateway  . : 10.20.20.1
 DNS Suffix . . . . : branch.local
 ```
 
-Note: RDP was also not enabled on DC02, so the 3389 result alone does not prove the firewall rule; the AD ports working while the Users segment is otherwise restricted is the intended behavior.
+Note: RDP was also not enabled on DC02, so the 3389 result alone does not prove the firewall rule. The drop-rule counter above is the better evidence, and the AD ports working while the rest of Users-to-Servers is restricted is the intended behavior.
 
 ### 3. Active Directory, DNS, DHCP
 - Forest `branch.local`, DNS forwarder, DHCP scope for the Users network.
 - OUs `Branch-Users` and `Branch-Computers`; a test user, and PC01 joined to the domain.
 
+![Computers OU](docs/screenshots/active-directory/aduc-branch-computers.png)
+![Users OU](docs/screenshots/active-directory/aduc-branch-users.png)
 ![Domain user login on PC01](docs/screenshots/active-directory/pc01-domain-user-login.png)
 
 ### 4. Group Policy and endpoint security
@@ -77,6 +86,8 @@ GPO `Endpoint-Security-Baseline`, linked to the `Branch-Computers` OU:
 
 Domain password policy: minimum length 10, complexity on, 90-day maximum age, lockout after 5 attempts.
 
+![GPMC scope: linked to Branch-Computers](docs/screenshots/gpo/gpmc-scope.png)
+![GPMC details](docs/screenshots/gpo/gpmc-details.png)
 ![gpresult](docs/screenshots/gpo/gpresult-applied.png)
 ![Registry values](docs/screenshots/gpo/registry-values.png)
 ![Password policy](docs/screenshots/gpo/password-policy.png)
