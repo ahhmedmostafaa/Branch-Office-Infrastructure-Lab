@@ -45,10 +45,8 @@ This lab recreates the core infrastructure of a small branch office so I could p
 7. [Key configuration](#key-configuration)
 8. [Coverage of typical sysadmin requirements](#coverage-of-typical-sysadmin-requirements)
 9. [Limitations](#limitations)
-10. [Roadmap](#roadmap)
-11. [Repository structure](#repository-structure)
-12. [Security notes](#security-notes)
-13. [Author](#author)
+10. [Repository structure](#repository-structure)
+11. [Security notes](#security-notes)
 
 ---
 
@@ -394,16 +392,6 @@ Set-ADDefaultDomainPasswordPolicy -Identity branch.local -MinPasswordLength 10 -
 - **The VPN was tested from the host over the lab network**, not from the public internet.
 - Windows evaluation licenses and lab-only credentials.
 
-## Roadmap
-
-Planned improvements (not yet implemented):
-
-- [ ] Weighted load balancing with PCC and mangle rules, plus a measured distribution test
-- [ ] Failover that checks a public address rather than only the next hop (recursive routing or Netwatch)
-- [ ] 802.1Q VLANs on a managed switch or bridge VLAN filtering
-- [ ] Second domain controller and a documented System State restore test
-- [ ] Forward router and domain controller logs to Splunk, connecting this lab to my [SOC lab](https://github.com/ahhmedmostafaa/SOC-SIEM-SOAR-HomeLab)
-
 ## Repository structure
 
 ```text
@@ -428,9 +416,3 @@ Branch-Office-Infrastructure-Lab/
 ## Security notes
 
 No passwords, private keys, or router backups are stored in this repository (see `.gitignore`). Screenshots contain only lab addressing and public keys.
-
-## Author
-
-**Ahmed Mostafa Hussein** | SOC Analyst and Cybersecurity Analyst, Cairo
-
-[Portfolio](https://ahhmedmostafaa.github.io/My_Portfolio/) &nbsp;|&nbsp; [LinkedIn](https://www.linkedin.com/in/ahmedmostafahussein) &nbsp;|&nbsp; [GitHub](https://github.com/ahhmedmostafaa)
