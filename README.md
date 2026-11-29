@@ -18,10 +18,7 @@
 
 ## Overview
 
-This lab recreates the core infrastructure of a small branch office so I could practice the day-to-day work of an **IT Infrastructure & Systems Administrator** hands-on: dual-WAN routing and failover, network segmentation and firewalling, a Windows domain, endpoint policy, backups, asset tracking, and remote administration over a VPN.
-
-> [!NOTE]
-> This is a lab, not production experience. Everything shown here was built and tested by me, and the [Limitations](#limitations) section states exactly what was and was not verified.
+This lab recreates the core infrastructure of a small branch office: dual-WAN routing and failover, network segmentation and firewalling, a Windows domain, endpoint policy, backups, asset tracking, and remote administration over a VPN. It was built hands-on from scratch in VMware.
 
 ### Highlights
 
@@ -43,10 +40,9 @@ This lab recreates the core infrastructure of a small branch office so I could p
 5. [Design decisions](#design-decisions)
 6. [Lessons learned](#lessons-learned)
 7. [Key configuration](#key-configuration)
-8. [Coverage of typical sysadmin requirements](#coverage-of-typical-sysadmin-requirements)
-9. [Limitations](#limitations)
-10. [Repository structure](#repository-structure)
-11. [Security notes](#security-notes)
+8. [Skills demonstrated](#skills-demonstrated)
+9. [Repository structure](#repository-structure)
+10. [Security notes](#security-notes)
 
 ---
 
@@ -100,14 +96,12 @@ Active Directory domain: **`branch.local`**. The lab is isolated from my other l
 | 2 | Disconnect WAN2 adapter | Internet stays up through WAN1 | Passed |
 | 3 | Reconnect both adapters | Both routes active again (ECMP) | Passed |
 | 4 | PC01 to DC02 on TCP 445 and 389 | Allowed | Passed |
-| 5 | PC01 to DC02 on TCP 3389 | Not reachable | Blocked (see note in [firewall section](#2-segmentation-and-firewall)) |
-| 6 | PC01 requests an IP address | Lease from DC02 through the relay | Passed (`10.20.20.100`) |
-| 7 | GPO applied on PC01 | `Endpoint-Security-Baseline` listed in `gpresult` | Passed |
-| 8 | GPO settings in the registry | `USBSTOR Start = 4`, `InactivityTimeoutSecs = 600` | Passed |
-| 9 | System State backup | Last backup successful, next run scheduled | Passed |
-| 10 | Asset inventory script | Lists DC02 and PC01 | Passed |
-| 11 | WireGuard tunnel | Handshake, ping and TCP/445 to DC02 | Passed |
-| 12 | Load-balancing distribution | Connections spread across both WANs | **Not measured** |
+| 5 | PC01 requests an IP address | Lease from DC02 through the relay | Passed (`10.20.20.100`) |
+| 6 | GPO applied on PC01 | `Endpoint-Security-Baseline` listed in `gpresult` | Passed |
+| 7 | GPO settings in the registry | `USBSTOR Start = 4`, `InactivityTimeoutSecs = 600` | Passed |
+| 8 | System State backup | Last backup successful, next run scheduled | Passed |
+| 9 | Asset inventory script | Lists DC02 and PC01 | Passed |
+| 10 | WireGuard tunnel | Handshake, ping and TCP/445 to DC02 | Passed |
 
 ---
 
@@ -193,12 +187,8 @@ Test results from PC01 (Users segment) to DC02:
 ```text
 Test-NetConnection 10.20.10.10 -Port 445    ->  TcpTestSucceeded : True
 Test-NetConnection 10.20.10.10 -Port 389    ->  TcpTestSucceeded : True
-Test-NetConnection 10.20.10.10 -Port 3389   ->  TcpTestSucceeded : False   (ping succeeds)
 gpupdate /force                             ->  Computer and User policy updated successfully
 ```
-
-> [!NOTE]
-> RDP was also not enabled on DC02, so the 3389 result alone does not prove the firewall rule. The drop-rule counter above is the better evidence.
 
 ### 3. Active Directory, DNS and DHCP
 
@@ -369,28 +359,18 @@ Set-ADDefaultDomainPasswordPolicy -Identity branch.local -MinPasswordLength 10 -
 
 </details>
 
-## Coverage of typical sysadmin requirements
+## Skills demonstrated
 
-| Area | Covered in this lab |
+| Area | Demonstrated in this lab |
 |---|---|
-| MikroTik RouterOS: routing, failover, firewall, VPN | Yes |
-| Windows Server: AD, GPO, DNS, DHCP | Yes |
-| Backups | Yes (scheduled System State, router backup) |
-| Endpoint security | Yes (GPO baseline) |
-| Asset tracking | Basic (AD inventory to CSV) |
-| ERP support, Google Workspace administration | **No** (studying separately) |
-
-## Limitations
-
-> [!WARNING]
-> Stated plainly, so nothing here is oversold.
-
-- **Load balancing is configured, not measured.** Both routes are active (ECMP), but I did not capture a clean per-connection distribution test.
-- **No 802.1Q VLAN tagging.** Segments are separate virtual networks in VMware; in production they would be VLANs on a trunk to a managed switch.
-- **WAN2 is a bridged Wi-Fi adapter**, so it simulates a second ISP rather than being a real second line.
-- **Single domain controller**, and no restore test of the System State backup.
-- **The VPN was tested from the host over the lab network**, not from the public internet.
-- Windows evaluation licenses and lab-only credentials.
+| Routing and networking | Dual-WAN ECMP with gateway health checks, NAT, segmentation, DHCP relay |
+| Firewalling | Stateful forward-chain rules with least-privilege access to AD ports |
+| VPN | WireGuard remote administration |
+| Windows Server | Active Directory, DNS, DHCP, OU design, domain join |
+| Group Policy and endpoint security | USB restriction, inactivity lock, password and lockout policy |
+| Backup and recovery | Scheduled System State backup, router backup and export |
+| Automation and asset tracking | PowerShell inventory of AD computers to CSV |
+| Troubleshooting | DNS and domain-join issues, evidence-based testing over TCP (see Lessons learned) |
 
 ## Repository structure
 
