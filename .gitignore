@@ -1,0 +1,10 @@
+# Never commit router backups, configs, keys, or credentials
+*.backup
+*.rsc
+*.key
+*.conf
+*.pem
+*.vmdk
+*.iso
+*.vmx
+*.vmem
